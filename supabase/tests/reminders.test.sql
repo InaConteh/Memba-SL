@@ -8,12 +8,10 @@ select plan(14);
 -- `supabase db start` loads seed.sql first. Undone by the rollback below.
 truncate businesses cascade;
 
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner-a@example.test');
 insert into businesses (id, name, segment) values
   ('00000000-0000-0000-0000-0000000000a2', 'Test School A', 'school');
 insert into memberships (business_id, user_id) values
-  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1');
+  ('00000000-0000-0000-0000-0000000000a2', 'user_test_owner_a');
 insert into customers (id, business_id, name, phone, archived_at) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a2', 'With phone', '+23200000001', null),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2', 'No phone', null, null),
@@ -82,7 +80,7 @@ select is(
 
 -- Only the scheduler may run the generator
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"user_test_owner_a","role":"authenticated"}';
 select throws_ok('select generate_due_reminders()', '42501', null,
   'signed-in users cannot run the generator');
 reset role;

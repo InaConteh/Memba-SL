@@ -6,13 +6,11 @@ select plan(9);
 -- Start from empty tables: `supabase db start` loads seed.sql first. Undone by the rollback.
 truncate businesses cascade;
 
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner-a@example.test');
 insert into businesses (id, name, segment) values
   ('00000000-0000-0000-0000-0000000000a2', 'Test School A', 'school'),
   ('00000000-0000-0000-0000-0000000000b2', 'Test Wholesaler B', 'wholesaler');
 insert into memberships (business_id, user_id) values
-  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1');
+  ('00000000-0000-0000-0000-0000000000a2', 'user_test_owner_a');
 insert into customers (id, business_id, name, phone) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a2', 'Owes money', '+23200000001'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2', 'Owes nothing', null),
@@ -29,7 +27,7 @@ insert into payments (business_id, invoice_id, amount_minor, method) values
   ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000e3', 300, 'cash');
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"user_test_owner_a","role":"authenticated"}';
 
 -- The app inserts invoices without a reference
 select lives_ok($$insert into invoices (id, business_id, customer_id, description, amount_minor, due_date) values

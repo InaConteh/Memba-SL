@@ -4,12 +4,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(18);
 
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner-a@example.test');
 insert into businesses (id, name, segment) values
   ('00000000-0000-0000-0000-0000000000a2', 'Test School A', 'school');
 insert into memberships (business_id, user_id) values
-  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1');
+  ('00000000-0000-0000-0000-0000000000a2', 'user_test_owner_a');
 insert into customers (id, business_id, name, phone) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a2', 'Customer', '+23200000001');
 insert into schedules (id, business_id, name, is_default) values
@@ -22,12 +20,12 @@ insert into invoices (id, business_id, customer_id, schedule_id, description, am
 do $$ begin perform generate_due_reminders('2026-11-01'); end $$;
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"user_test_owner_a","role":"authenticated"}';
 
 -- Part payment
 select lives_ok($$insert into payments (id, business_id, invoice_id, amount_minor, method, recorded_by) values
   ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a2',
-   '00000000-0000-0000-0000-0000000000e1', 40000, 'orange_money', '00000000-0000-0000-0000-0000000000a1')$$,
+   '00000000-0000-0000-0000-0000000000e1', 40000, 'orange_money', 'user_test_owner_a')$$,
   'a part payment is accepted');
 select results_eq(
   $$select paid_minor, balance_minor, status from invoice_balances where id = '00000000-0000-0000-0000-0000000000e1'$$,
@@ -39,13 +37,13 @@ select is((select status from reminders where invoice_id = '00000000-0000-0000-0
 -- Overpayment
 select throws_ok($$insert into payments (business_id, invoice_id, amount_minor, method, recorded_by) values
   ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000e1', 70000, 'cash',
-   '00000000-0000-0000-0000-0000000000a1')$$,
+   'user_test_owner_a')$$,
   '23514', 'Payment of 70000 exceeds balance of 60000', 'a payment above the balance is rejected');
 
 -- Full payment
 select lives_ok($$insert into payments (id, business_id, invoice_id, amount_minor, method, recorded_by) values
   ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000a2',
-   '00000000-0000-0000-0000-0000000000e1', 60000, 'afrimoney', '00000000-0000-0000-0000-0000000000a1')$$,
+   '00000000-0000-0000-0000-0000000000e1', 60000, 'afrimoney', 'user_test_owner_a')$$,
   'the remaining balance is accepted');
 select results_eq(
   $$select balance_minor, status from invoice_balances where id = '00000000-0000-0000-0000-0000000000e1'$$,

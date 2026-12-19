@@ -4,15 +4,12 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(41);
 
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner-a@example.test'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner-b@example.test');
 insert into businesses (id, name, segment) values
   ('00000000-0000-0000-0000-0000000000a2', 'Test School A', 'school'),
   ('00000000-0000-0000-0000-0000000000b2', 'Test Wholesaler B', 'wholesaler');
 insert into memberships (business_id, user_id) values
-  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1'),
-  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b1');
+  ('00000000-0000-0000-0000-0000000000a2', 'user_test_owner_a'),
+  ('00000000-0000-0000-0000-0000000000b2', 'user_test_owner_b');
 insert into customers (id, business_id, name, phone) values
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a2', 'Customer A', '+23200000001'),
   ('00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b2', 'Customer B', '+23200000002');
@@ -38,12 +35,12 @@ insert into reminders (id, business_id, invoice_id, step, due_on, tone) values
   ('00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-0000000000b2',
    '00000000-0000-0000-0000-0000000000b5', 1, '2026-11-01', 'gentle');
 insert into events (business_id, actor_id, type) values
-  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', 'test.a'),
-  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b1', 'test.b');
+  ('00000000-0000-0000-0000-0000000000a2', 'user_test_owner_a', 'test.a'),
+  ('00000000-0000-0000-0000-0000000000b2', 'user_test_owner_b', 'test.b');
 
 -- Act as user A
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"user_test_owner_a","role":"authenticated"}';
 
 -- A sees its own rows, so the checks below aren't passing on an empty view
 select ok(
@@ -70,7 +67,7 @@ select is((select count(*) from events where business_id = '00000000-0000-0000-0
 select throws_ok($$insert into businesses (name, segment) values ('Sneaky', 'other')$$,
   '42501', null, 'A cannot create businesses');
 select throws_ok($$insert into memberships (business_id, user_id) values
-  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a1')$$,
+  ('00000000-0000-0000-0000-0000000000b2', 'user_test_owner_a')$$,
   '42501', null, 'A cannot join B');
 select throws_ok($$insert into customers (business_id, name) values
   ('00000000-0000-0000-0000-0000000000b2', 'Sneaky')$$,
@@ -86,13 +83,13 @@ select throws_ok($$insert into invoices (business_id, customer_id, description, 
   '42501', null, 'A cannot insert B invoices');
 select throws_ok($$insert into payments (business_id, invoice_id, amount_minor, method, recorded_by) values
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b5', 100, 'cash',
-   '00000000-0000-0000-0000-0000000000a1')$$,
+   'user_test_owner_a')$$,
   '42501', null, 'A cannot insert B payments');
 select throws_ok($$insert into reminders (business_id, invoice_id, step, due_on, tone) values
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b5', 2, '2026-11-04', 'firm')$$,
   '42501', null, 'A cannot insert B reminders');
 select throws_ok($$insert into events (business_id, actor_id, type) values
-  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a1', 'sneaky')$$,
+  ('00000000-0000-0000-0000-0000000000b2', 'user_test_owner_a', 'sneaky')$$,
   '42501', null, 'A cannot insert B events');
 
 -- Update B (RLS hides the rows, so nothing is updated)
